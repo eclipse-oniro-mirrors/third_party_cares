@@ -69,7 +69,14 @@ void ares_close_connection(ares_conn_t *conn, ares_status_t requeue_status)
 
   ares_conn_sock_state_cb_update(conn, ARES_CONN_STATE_NONE);
 
-  ares_socket_close(channel, conn->fd);
+  /* Invalidate conn->fd before closing to prevent a stale fd number from
+   * being closed a second time (e.g. NO_LOCK double cleanup), which could
+   * hit an unrelated fd that reused the same number. */
+  {
+    ares_socket_t fd = conn->fd;
+    conn->fd         = ARES_SOCKET_BAD;
+    ares_socket_close(channel, fd);
+  }
 
   ares_free(conn);
 }
