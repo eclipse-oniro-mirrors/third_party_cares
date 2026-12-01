@@ -488,7 +488,14 @@ done:
   if (status != ARES_SUCCESS) {
     ares_llist_node_claim(node);
     ares_llist_destroy(conn->queries_to_conn);
-    ares_socket_close(channel, conn->fd);
+    /* Invalidate conn->fd before closing to prevent a stale fd number from
+     * being closed a second time (e.g. NO_LOCK double cleanup), which could
+     * hit an unrelated fd that reused the same number. */
+    {
+      ares_socket_t fd = conn->fd;
+      conn->fd         = ARES_SOCKET_BAD;
+      ares_socket_close(channel, fd);
+    }
     ares_buf_destroy(conn->out_buf);
     ares_buf_destroy(conn->in_buf);
     conn->out_buf = NULL;
